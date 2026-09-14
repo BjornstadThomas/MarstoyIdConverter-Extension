@@ -1,5 +1,5 @@
 (function () {
-    const API_KEY = 'YOUR_API_KEY'; // Replace with your actual Rebrickable API key
+    const API_KEY = '5311393c7a28c1d442297a87ecfd4098'; // Replace with your actual Rebrickable API key
     const debugMode = false; // Set to true to enable debug logs
 
     // -------------------------
@@ -139,7 +139,7 @@
     // -------------------------
     // DOM helpers
     // -------------------------
-    const CARD_SELECTOR = 'product-item, .product-card-wrapper, li.product-block';
+    const CARD_SELECTOR = 'product-item, a.product-item, .product-card-wrapper, li.product-block';
 
     function findProductImageElementFromTitle(titleEl) {
         const card = titleEl.closest(CARD_SELECTOR);
@@ -147,6 +147,10 @@
 
         // Shopline theme (current marstoy.com)
         let img = card.querySelector('img.block-product-image__image');
+        if (img) return img;
+
+        // Shopline wishlist (lozy-loaded images)
+        img = card.querySelector('img.lozad');
         if (img) return img;
 
         // Shopify Dawn-style theme (legacy marstoy.net)
@@ -159,10 +163,49 @@
         return img || null;
     }
 
+    // Wishlist rows sit outside any product card, so their thumbnail has to be
+    // located from the row's own container.
+    function findWishlistImageElement(titleEl) {
+        // Guard: product-detail titles must fall through to the media gallery.
+        if (!titleEl.matches || !titleEl.matches('p.p-text-wish_desc')) return null;
+
+        let container = titleEl.closest('.p-cursor-pointer');
+        if (!container) {
+            container = titleEl;
+            for (let depth = 0; depth < 4 && container.parentElement; depth++) {
+                container = container.parentElement;
+                if (container.querySelector('img')) break;
+            }
+        }
+        if (!container) return null;
+        return container.querySelector('img.lozad') || container.querySelector('img') || null;
+    }
+
+    const MAX_ATTEMPTS = 3;
+
     function markAsProcessed(node) {
         const card = node.closest(CARD_SELECTOR) || node;
         if (card) card.dataset.mstProcessed = '1';
     }
+
+    // A failed lookup (rate limit, auth error, network blip) must not disqualify a
+    // card forever, or the MutationObserver will never retry it. Allow a bounded
+    // number of attempts, then give up so we don't loop indefinitely.
+    function markAttemptFailed(node) {
+        const card = node.closest(CARD_SELECTOR) || node;
+        if (!card) return;
+        const attempts = parseInt(card.dataset.mstAttempts || '0', 10) + 1;
+        card.dataset.mstAttempts = String(attempts);
+        if (attempts >= MAX_ATTEMPTS) {
+            logDebug(`Giving up on card after ${attempts} failed attempts.`);
+            card.dataset.mstProcessed = '1';
+        }
+    }
+
+    function settleCard(node, ok) {
+        if (ok) markAsProcessed(node); else markAttemptFailed(node);
+    }
+
     function isProcessed(node) {
         const card = node.closest(CARD_SELECTOR) || node;
         return !!(card && card.dataset.mstProcessed === '1');
@@ -190,39 +233,54 @@
         const rebrickableData = await fetchRebrickableData(productId);
         const invalidKeywords = ["Plates", "Beams", "Bricks", "Miscellaneous"];
 
-        if (!(rebrickableData && !invalidKeywords.some(keyword => rebrickableData.name.includes(keyword)))) {
-            logDebug('No matching title found on Rebrickable or title seems incorrect.');
-            return;
+        if (!rebrickableData) {
+            // Fetch failed (401 / 429 / network). Signal failure so the card stays retryable.
+            logDebug('No data returned from Rebrickable; leaving card for a later retry.');
+            return false;
+        }
+
+        if (invalidKeywords.some(keyword => rebrickableData.name.includes(keyword))) {
+            // A valid answer we deliberately ignore - retrying would not change it.
+            logDebug('Rebrickable title looks like a parts listing; skipping.');
+            return true;
         }
 
         productTitleElement.textContent = rebrickableData.name.replace(/\s+/g, ' ').trim();
+        if (productTitleElement.hasAttribute('title')) {
+            productTitleElement.setAttribute('title', productTitleElement.textContent);
+        }
         logDebug(`Updated product title to: ${rebrickableData.name}`);
 
-        // On a product detail page the title is not inside a card; update the whole media gallery.
         const insideCard = productTitleElement.closest(CARD_SELECTOR);
         if (!insideCard) {
+            // Wishlist rows first: their image lives in the row container, not a card.
+            const wishlistImg = findWishlistImageElement(productTitleElement);
+            if (applyImage(wishlistImg, rebrickableData)) {
+                logDebug(`Updated wishlist image to: ${rebrickableData.imageUrl}`);
+                return true;
+            }
+
+            // Product detail page: title sits outside any card, so update the gallery.
             const galleryImgs = document.querySelectorAll(
                 'img.media-gallery__image, img.media-gallery__thumbnail-image'
             );
             let updated = 0;
             galleryImgs.forEach((img) => { if (applyImage(img, rebrickableData)) updated++; });
             if (!updated) {
-                // Legacy detail-page fallback
                 if (applyImage(document.querySelector('img.collection-hero__image'), rebrickableData)) updated++;
             }
             logDebug(`Updated ${updated} detail-page image(s) to: ${rebrickableData.imageUrl}`);
-            return;
+            return true;
         }
 
-        const productImageElement =
-            findProductImageElementFromTitle(productTitleElement) ||
-            (productTitleElement.closest('.p-cursor-pointer') && productTitleElement.closest('.p-cursor-pointer').querySelector('img')); // wishlist fallback
+        const productImageElement = findProductImageElementFromTitle(productTitleElement);
 
         if (applyImage(productImageElement, rebrickableData)) {
             logDebug(`Updated product image to: ${rebrickableData.imageUrl}`);
         } else {
             logDebug('Product image element not found or no image URL provided.');
         }
+        return true;
     }
 
     // -------------------------
@@ -241,7 +299,7 @@
 
         // Prefer extracting the ID from the URL (e.g. /products/moc-m87077-parts-kit)
         const urlPath = location.pathname;
-        let match = urlPath.match(/\/products\/(?:moc-)?m?(\d+)/i);
+        let match = urlPath.match(/\/products\/(?:moc-)?m(\d+)\b/i);
         let productId = match ? `M${match[1]}` : null;
 
         // Fallback: scan text on page if needed
@@ -254,7 +312,8 @@
         if (productId) {
             logDebug(`Product ID found: ${productId}`);
             Promise.resolve(updateProductTitleAndImage(productTitleElement, productId))
-                .finally(() => markAsProcessed(productTitleElement));
+                .then((ok) => settleCard(productTitleElement, ok))
+                .catch(() => settleCard(productTitleElement, false));
         } else {
             logDebug('Product ID not found on product page.');
         }
@@ -267,7 +326,9 @@
             || card.querySelector('a.block-product-title')
             // Legacy Shopify Dawn
             || card.querySelector('h3.product__title')
-            || card.querySelector('a.full-unstyled-link .visually-hidden');
+            || card.querySelector('a.full-unstyled-link .visually-hidden')
+            // Shopline wishlist: <div title="MOC Mxxxxx ...">…</div>
+            || card.querySelector('div[title]');
     }
 
     function extractProductIdFromCard(card, titleEl) {
@@ -276,14 +337,19 @@
         let m = handle.match(/\bm(\d+)/i);
         if (m) return `M${m[1]}`;
 
-        const link = card.querySelector('a[href*="/products/"]');
+        const link = (card.matches && card.matches('a[href*="/products/"]'))
+            ? card
+            : card.querySelector('a[href*="/products/"]');
         if (link && link.href) {
-            m = link.href.match(/\/products\/(?:moc-)?m?(\d+)/i);
+            // Require an explicit `m` before the digits so Shopline's
+            // purely-numeric wishlist URLs don't get mis-identified.
+            m = link.href.match(/\/products\/(?:moc-)?m(\d+)\b/i);
             if (m) return `M${m[1]}`;
         }
 
         if (titleEl) {
-            m = titleEl.textContent.match(/\bM\s?(\d+)\b/i);
+            const titleText = `${titleEl.textContent} ${titleEl.getAttribute('title') || ''}`;
+            m = titleText.match(/\bM\s?(\d+)\b/i);
             if (m) return `M${m[1]}`;
         }
         return null;
@@ -310,7 +376,8 @@
 
             logDebug(`Product ID found for card ${index}: ${productId}`);
             Promise.resolve(updateProductTitleAndImage(titleEl, productId))
-                .finally(() => markAsProcessed(titleEl));
+                .then((ok) => settleCard(titleEl, ok))
+                .catch(() => settleCard(titleEl, false));
         });
     }
 
@@ -328,7 +395,8 @@
                 const productId = productIdMatch[0];
                 logDebug(`Product ID found for wishlist item ${index}: ${productId}`);
                 Promise.resolve(updateProductTitleAndImage(element, productId))
-                    .finally(() => markAsProcessed(element));
+                    .then((ok) => settleCard(element, ok))
+                    .catch(() => settleCard(element, false));
             } else {
                 logDebug(`No product ID found for wishlist item ${index}.`);
                 // element.textContent += ' (No ID found)'; // optional debug
