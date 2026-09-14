@@ -54,7 +54,7 @@
     function logCacheMetrics() {
         if (!(typeof chrome !== 'undefined' && chrome.storage)) return;
         chrome.storage.local.get(null, (items) => {
-            const productKeys = Object.keys(items).filter(key => key.startsWith('M'));
+            const productKeys = Object.keys(items).filter(key => /^[MN]\d+$/.test(key));
             const itemCount = productKeys.length;
             const cacheSizeInBytes = new Blob([JSON.stringify(items)]).size;
             logDebug(`Cache contains ${itemCount} items, size: ${cacheSizeInBytes} bytes`);
@@ -299,14 +299,15 @@
 
         // Prefer extracting the ID from the URL (e.g. /products/moc-m87077-parts-kit)
         const urlPath = location.pathname;
-        let match = urlPath.match(/\/products\/(?:moc-)?m(\d+)\b/i);
-        let productId = match ? `M${match[1]}` : null;
+        // Marstoy uses both M and N prefixes (e.g. m82367, moc-n40977-parts-packs).
+        let match = urlPath.match(/\/products\/(?:moc-)?([mn])(\d+)\b/i);
+        let productId = match ? `${match[1].toUpperCase()}${match[2]}` : null;
 
         // Fallback: scan text on page if needed
         if (!productId) {
             const text = `${productTitleElement.textContent} ${document.body.innerText}`;
-            const idMatch = text.match(/\bM\s?(\d+)\b/i);
-            if (idMatch) productId = `M${idMatch[1]}`;
+            const idMatch = text.match(/\b([MN])\s?(\d+)\b/i);
+            if (idMatch) productId = `${idMatch[1].toUpperCase()}${idMatch[2]}`;
         }
 
         if (productId) {
@@ -331,23 +332,23 @@
 
     function extractProductIdFromCard(card, titleEl) {
         const handle = (card.getAttribute && card.getAttribute('data-product-handle')) || '';
-        let m = handle.match(/\bm(\d+)/i);
-        if (m) return `M${m[1]}`;
+        let m = handle.match(/\b([mn])(\d+)/i);
+        if (m) return `${m[1].toUpperCase()}${m[2]}`;
 
         const link = (card.matches && card.matches('a[href*="/products/"]'))
             ? card
             : card.querySelector('a[href*="/products/"]');
         if (link && link.href) {
-            // Require an explicit `m` before the digits so Shopline's
+            // Require an explicit m/n before the digits so Shopline's
             // purely-numeric wishlist URLs don't get mis-identified.
-            m = link.href.match(/\/products\/(?:moc-)?m(\d+)\b/i);
-            if (m) return `M${m[1]}`;
+            m = link.href.match(/\/products\/(?:moc-)?([mn])(\d+)\b/i);
+            if (m) return `${m[1].toUpperCase()}${m[2]}`;
         }
 
         if (titleEl) {
             const titleText = `${titleEl.textContent} ${titleEl.getAttribute('title') || ''}`;
-            m = titleText.match(/\bM\s?(\d+)\b/i);
-            if (m) return `M${m[1]}`;
+            m = titleText.match(/\b([MN])\s?(\d+)\b/i);
+            if (m) return `${m[1].toUpperCase()}${m[2]}`;
         }
         return null;
     }
@@ -386,7 +387,7 @@
             if (isProcessed(element)) return;
 
             const productIdText = element.textContent.trim();
-            const productIdMatch = productIdText.match(/M\d+/);
+            const productIdMatch = productIdText.match(/[MN]\d+/);
 
             if (productIdMatch) {
                 const productId = productIdMatch[0];
