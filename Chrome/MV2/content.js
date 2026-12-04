@@ -139,7 +139,7 @@
     // -------------------------
     // DOM helpers
     // -------------------------
-    const CARD_SELECTOR = 'product-item, a.product-item, .product-card-wrapper, li.product-block';
+    const CARD_SELECTOR = 'product-item, a.product-item, .product-card-wrapper, li.product-block, .cart-item';
 
     function findProductImageElementFromTitle(titleEl) {
         const card = titleEl.closest(CARD_SELECTOR);
@@ -147,6 +147,10 @@
 
         // Shopline theme (current marstoy.com)
         let img = card.querySelector('img.block-product-image__image');
+        if (img) return img;
+
+        // Shopline cart line item: <div class="cart-item__picture"><a><img></a></div>
+        img = card.querySelector('.cart-item__picture img');
         if (img) return img;
 
         // Shopline wishlist (lozy-loaded images)
@@ -326,6 +330,8 @@
             || card.querySelector('a.block-product-title')
             || card.querySelector('h3.product__title')
             || card.querySelector('a.full-unstyled-link .visually-hidden')
+            // Shopline cart: <div class="cart-item__title"><a href="/products/moc-m09311-...">Title</a></div>
+            || card.querySelector('.cart-item__title a')
             // Shopline wishlist: <div title="MOC Mxxxxx ...">…</div>
             || card.querySelector('div[title]');
     }
