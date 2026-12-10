@@ -1,28 +1,29 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Marstoy Set Converter</title>
-    <link rel="stylesheet" href="popup.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Marstoy Set Converter</title>
+  <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-    <div class="container">
-        <h1>Marstoy Set Converter</h1>
-        
-        <div class="controls">
-            <button id="convert-btn" class="btn">Convert</button>
-        </div>
-        
-        <div class="status">
-            <p>Status: <span id="status-text">Idle</span></p>
-        </div>
-        
-        <div class="github-link">
-            <a href="https://github.com/BjornstadThomas/MarstoyIdConverter-Extension/tree/main" target="_blank">View on GitHub</a>
-        </div>
-    </div>
-    
-    <script src="popup.js"></script>
+  <main>
+    <h1>Marstoy Set Converter</h1>
+    <button id="convert-btn" type="button">Convert this page</button>
+    <p id="status-text" role="status" aria-live="polite">Ready.</p>
+    <details>
+      <summary>Settings</summary>
+      <form id="settings-form">
+        <label for="api-key">Rebrickable API key</label>
+        <input id="api-key" type="password" autocomplete="off" spellcheck="false" required placeholder="Paste your API key">
+        <p class="hint">Stored locally in this browser. Sent only to Rebrickable for set lookups.</p>
+        <button type="submit">Save key</button>
+        <p id="key-status" role="status" aria-live="polite"></p>
+      </form>
+      <button id="clear-cache" class="secondary" type="button">Clear product cache</button>
+    </details>
+    <a href="https://github.com/BjornstadThomas/MarstoyIdConverter-Extension" target="_blank" rel="noopener noreferrer">Help &amp; source code</a>
+  </main>
+  <script src="popup.js"></script>
 </body>
 </html>

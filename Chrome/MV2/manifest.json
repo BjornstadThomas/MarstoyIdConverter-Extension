@@ -1,14 +1,15 @@
 {
   "manifest_version": 2,
   "name": "Marstoy Id Converter",
-  "version": "2.1.1",
-  "description": "Updates product titles on Marstoy by checking against Rebrickable.",
+  "version": "2.2.0",
+  "description": "Converts Marstoy product IDs to Rebrickable set names and images.",
   "permissions": [
     "activeTab",
     "storage",
-    "https://www.marstoy.net/*",
     "https://marstoy.com/*",
     "https://www.marstoy.com/*",
+    "https://marstoy.net/*",
+    "https://www.marstoy.net/*",
     "https://rebrickable.com/*"
   ],
   "content_scripts": [
@@ -16,12 +17,22 @@
       "matches": [
         "https://marstoy.com/*",
         "https://www.marstoy.com/*",
+        "https://marstoy.net/*",
         "https://www.marstoy.net/*"
       ],
-      "js": ["content.js"]
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "browser_action": {
     "default_popup": "popup.html"
+  },
+  "background": {
+    "scripts": [
+      "background.js"
+    ],
+    "persistent": false
   }
 }

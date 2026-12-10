@@ -1,0 +1,16 @@
+{
+  "name": "marstoy-set-converter",
+  "version": "2.2.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.js",
+    "check:build": "node scripts/build.js --check",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}
