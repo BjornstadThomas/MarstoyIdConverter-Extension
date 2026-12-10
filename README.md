@@ -4,7 +4,7 @@ A browser extension that replaces supported Marstoy product labels and main imag
 
 ## Install
 
-Download or clone this repository. The browser folders already contain the generated extension; Node.js is only needed for development.
+Download a browser-specific ZIP from [Releases](https://github.com/BjornstadThomas/MarstoyIdConverter-Extension/releases/latest), or clone this repository. The browser folders already contain the generated extension; Node.js is only needed for development. Release ZIPs contain `manifest.json` at their root: extract the Chrome ZIP and select that directory when loading unpacked. The Firefox ZIP is unsigned and is intended for temporary installation.
 
 ### Chrome, Edge and Brave
 
@@ -22,7 +22,7 @@ Download or clone this repository. The browser folders already contain the gener
 2. Choose **Load Temporary Add-on** and select **Firefox/MV2/manifest.json**.
 3. Save your API key in the extension popup's **Settings** and reload existing Marstoy tabs.
 
-This installation is temporary and must be loaded again after restarting Firefox. The existing extension ID is deliberately preserved to avoid changing the identity of existing installations. Permanent distribution requires a signed Firefox package; this repository does not provide one.
+You can also select the unsigned Firefox ZIP directly in **Load Temporary Add-on**. This installation is temporary and must be loaded again after restarting Firefox. The existing extension ID is deliberately preserved to avoid changing the identity of existing installations. This project distributes unsigned packages; no Mozilla developer account is needed for temporary installation.
 
 ### Rebrickable API key
 
@@ -70,6 +70,8 @@ Edit **src/**. `scripts/build.js` generates the three installable browser folder
 
 Tests use Node's test runner and jsdom, with mocked extension APIs and network responses. They cover URL/ID validation, pending-request deduplication, pacing, cache expiry, 429 cooldown, authentication errors, message authorization, popup status, and DOM conversion for current/legacy layouts. No real API keys or API calls are used by tests.
 
+To prepare release files, install Python 3 and run `npm run package`. This checks that generated builds are current, then writes separate Chrome MV3 and unsigned Firefox MV2 ZIPs plus `SHA256SUMS` under `dist/<version>/`. Packages contain only the six extension files and the license. The script verifies archive contents against the generated files. Release notes are maintained in [CHANGELOG.md](CHANGELOG.md).
+
 Before releasing, load Chrome/MV3 and Firefox/MV2 in actual browsers and test with your own key: collection/search pages, a product detail page, a dynamically loaded wishlist, an invalid key, and a second conversion using cached results.
 
 ### Browser verification
@@ -86,7 +88,7 @@ Firefox 162.0 was tested on 2026-12-10 using a temporary ZIP installation of the
 - Searching for M51213 converted the result title and image correctly.
 - With the product cache cleared and a deliberately invalid key saved, conversion reported zero converted products and one failure with an explicit rejected-key message. Restoring the working key and retrying converted the product successfully without reloading the page.
 
-Firefox initially stalled while loading the temporary extension; restarting Firefox and loading the ZIP resolved it without code changes. A live wishlist test was attempted: Marstoy reported “Saved successfully”, but the wishlist displayed no products and the product's saved count reverted after navigating back. Conversion of a populated wishlist therefore remains unverified in the live browser; dynamically inserted wishlist fixtures are covered by automated tests.
+Firefox initially stalled while loading the temporary extension; restarting Firefox and loading the ZIP resolved it without code changes. A live wishlist test was attempted: Marstoy reported “Saved successfully”, but the wishlist displayed no products and the product's saved count reverted after navigating back. A separate browser session without the extension also showed an empty guest wishlist (0 items) after saving a product. Conversion of a populated wishlist therefore remains unverified in the live browser; dynamically inserted wishlist fixtures are covered by automated tests.
 
 ## Screenshots
 
